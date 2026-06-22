@@ -1,169 +1,146 @@
-# Car Price Prediction — Multiple Linear Regression
+# Car Price Prediction Using Multiple Linear Regression
 
-A complete end-to-end regression project that predicts the price of used cars based on features like mileage, engine size, brand, body type, and car age.
+This project predicts the selling price of used cars using Multiple Linear Regression. The goal is to understand how factors such as brand, mileage, engine size, fuel type, registration status, and vehicle age influence car prices and to build a model that can estimate the value of unseen vehicles.
 
----
+## Project Overview
 
-## What This Project Does
+Used car prices are influenced by multiple factors, making price estimation a challenging task. This project follows a complete machine learning workflow, starting from data cleaning and exploratory analysis through model building, evaluation, and prediction.
 
-The notebook walks through every step of building a regression model from scratch — starting from raw, messy data and ending with a saved model that can predict prices for cars it has never seen before.
-
-The main focus is on doing each step correctly and being able to explain why each decision was made, not just running functions and hoping the results look good.
-
----
+The focus is not only on building a predictive model but also on understanding the data and validating the assumptions required for linear regression.
 
 ## Dataset
 
-**File:** `car_price_prediction.csv`  
-**Rows:** 4,345  
+**Dataset:** car_price_prediction.csv
 
-| Column | Description |
-|---|---|
-| Brand | Car manufacturer (BMW, Toyota, Audi, etc.) |
-| Price | Listed selling price (target variable) |
-| Body | Body type — sedan, crossover, van, hatch, etc. |
-| Mileage | Distance driven in thousands of km |
-| EngineV | Engine volume in litres |
-| Engine Type | Fuel type — Petrol, Diesel, Gas, Other |
-| Registration | Whether the car is registered (yes/no) |
-| Year | Year of manufacture |
-| Model | Specific model name |
+The dataset contains information about used cars, including:
 
----
+* Brand
+* Body Type
+* Mileage
+* Engine Volume
+* Engine Type
+* Registration Status
+* Year of Manufacture
+* Price (Target Variable)
 
 ## Project Workflow
 
-### 1. Data Loading and Exploration
+### Data Exploration
 
-Load the CSV, check shapes, data types, missing value counts, and basic statistics. The goal here is to understand what the data looks like before touching it.
+* Loaded and inspected the dataset
+* Checked data types and missing values
+* Analyzed feature distributions
+* Explored relationships between variables
 
-### 2. Data Cleaning
+### Data Cleaning
 
-- Dropped the `Model` column — too many unique string values with no consistent pattern useful for regression
-- Removed rows where `Price` or `EngineV` were missing, since these are the target variable and a core feature
-- Removed duplicate rows and reset the index
+* Removed duplicate records
+* Handled missing values
+* Dropped high-cardinality features that were not useful for regression
+* Reset indices after filtering operations
 
-### 3. Outlier Removal
+### Outlier Treatment
 
-Each numerical feature was treated individually based on its distribution and domain knowledge:
+Outliers were removed using distribution analysis and domain knowledge:
 
-- **Price** — removed the top 1% (extreme luxury listings that don't represent the typical used car market)
-- **Mileage** — removed the top 1% (unusually high odometer readings)
-- **EngineV** — hard cap at 6.5 litres; values like 99 or 99.99 in the data are obvious entry errors, not real engine sizes
-- **Year** — removed the bottom 1% (very old cars that are statistical outliers in a used car dataset)
+* Top 1% of Price values
+* Top 1% of Mileage values
+* Invalid Engine Volume values
+* Extremely old vehicle records
 
-### 4. OLS Assumption Check
+### Feature Engineering
 
-Before any transformation, scatter plots were created for Price vs Year, Price vs EngineV, and Price vs Mileage. The curved relationships visible in these plots indicate that a log transformation on the target variable is needed.
-
-### 5. Log Transformation
-
-Applied `np.log()` to the Price column. After transformation, the same scatter plots show much clearer linear relationships — which is what linear regression assumes. The raw Price column was then dropped and `log_price` became the target.
-
-### 6. Feature Engineering
-
-Converted `Year` into `car_age`:
+Created a new feature:
 
 ```python
-car_age = datetime.now().year - Year
+car_age = current_year - Year
 ```
 
-Using `datetime.now().year` instead of a hardcoded number means the feature stays accurate without manual updates.
+This provides a more meaningful representation of vehicle age than the original year column.
 
-### 7. Multicollinearity Check — VIF
+### Log Transformation
 
-Variance Inflation Factor was checked for the three numerical features. `Year` had the highest VIF because older cars tend to have higher mileage — the two features were explaining each other. Replacing `Year` with `car_age` resolved this.
-
-A VIF below 5 is generally acceptable for regression. After replacing Year with car_age, all three numerical features were within acceptable range.
-
-### 8. Encoding and Scaling
-
-Categorical columns (Brand, Body, Engine Type, Registration) were one-hot encoded using `pd.get_dummies()` with `drop_first=True` to avoid the dummy variable trap.
-
-All features were then standardized using `StandardScaler`. This matters because features like Mileage (range: 0–500k) and EngineV (range: 0–6.5) are on completely different scales — without scaling, the model assigns unfair importance to whichever feature has the largest numbers.
-
-### 9. Train-Test Split
-
-80% training, 20% testing, with `random_state=42` for reproducibility.
-
-### 10. Model Training and Evaluation
-
-Trained a `LinearRegression` model from scikit-learn. Evaluated on both train and test sets to check for overfitting:
-
-| Metric | Description |
-|---|---|
-| R2 Score | Percentage of variance explained by the model |
-| MAE | Average absolute difference between predicted and actual |
-| RMSE | Root mean squared error — penalizes large errors more |
-| CV Score | 5-fold cross-validation mean R2 (consistency check) |
-
-### 11. Residual Analysis
-
-Residuals (actual − predicted) were plotted as a histogram and as a scatter against predicted values. A bell-shaped distribution centered at zero confirms the linear regression assumptions are met. A mean residual close to zero means the model is not systematically over- or under-predicting.
-
-### 12. Prediction Comparison Table
-
-Predictions were converted back from log scale using `np.exp()` and compared against actual prices. The percentage error for each test row was calculated:
+Applied logarithmic transformation to the target variable to reduce skewness and improve linearity.
 
 ```python
-difference_pct = abs((actual - predicted) / actual) * 100
+log_price = np.log(Price)
 ```
 
-This gives a concrete sense of accuracy — not just a single R2 number, but how far off each individual prediction was.
+### Multicollinearity Check
 
-### 13. Model Saving
+Variance Inflation Factor (VIF) was used to identify highly correlated features and ensure model stability.
 
-The model, scaler, and feature column list are all saved together in one file:
+### Encoding and Scaling
+
+* One-Hot Encoding for categorical features
+* StandardScaler for feature normalization
+
+### Model Training
+
+Used:
 
 ```python
-joblib.dump({"model": model, "scaler": scaler, "features": inputs.columns.tolist()}, "car_price_model.pkl")
+LinearRegression()
 ```
 
-Saving the scaler and feature list alongside the model is important. When predicting on new data later, you need to apply the exact same scaling and ensure columns are in the exact same order as during training.
+with:
 
-### 14. Predicting a New Car
+* 80% Training Data
+* 20% Testing Data
 
-```python
-new_car = pd.DataFrame({
-    "Mileage": [120], "EngineV": [2.0], "car_age": [5],
-    "Brand": ["Toyota"], "Body": ["crossover"],
-    "Engine Type": ["Petrol"], "Registration": ["yes"]
-})
-```
+### Model Evaluation
 
-The new car goes through the same encoding → scaling → prediction pipeline, and the log output is converted back to a real price with `np.exp()`.
+The model was evaluated using:
 
----
+* R² Score
+* Mean Absolute Error (MAE)
+* Root Mean Squared Error (RMSE)
+* Cross Validation Score
+
+### Residual Analysis
+
+Residual plots were analyzed to verify that model assumptions were reasonably satisfied.
 
 ## Technologies Used
 
-- Python 3.10
-- pandas
-- numpy
-- matplotlib
-- seaborn
-- scikit-learn
-- statsmodels
-- joblib
-
----
+* Python
+* Pandas
+* NumPy
+* Matplotlib
+* Seaborn
+* Scikit-Learn
+* StatsModels
+* Joblib
+* Jupyter Notebook
 
 ## Project Structure
 
-```
+```text
 Car_Price_Prediction/
 │
-├── Car_Price_Prediction.ipynb   # Main notebook — all steps documented
-├── car_price_prediction.csv     # Raw dataset
-├── car_price_model.pkl          # Saved model (generated after running the notebook)
-├── requirements.txt             # Python dependencies
+├── Car_Price_Prediction.ipynb
+├── car_price_prediction.csv
+├── requirements.txt
 └── README.md
 ```
 
+## Key Insights
 
+* Premium brands generally command higher prices.
+* Mileage has a negative relationship with price.
+* Newer cars tend to retain higher market value.
+* Engine size contributes positively to vehicle pricing.
+* Log transformation significantly improved model performance and interpretability.
 
-## Results
+## Future Improvements
 
-The model explains a strong portion of the variance in used car prices. Cross-validation confirms consistent performance across different data splits, meaning the model is not overfit to the training data.
+* Compare Multiple Linear Regression with advanced regression models
+* Implement XGBoost and Random Forest Regression
+* Build a web application for real-time predictions
+* Deploy the model using FastAPI or Flask
 
-The most influential features were brand (premium brands like BMW and Mercedes show higher positive weights), engine volume, and car age. Mileage had a negative weight — higher mileage cars are priced lower, which matches real-world expectations.
+## Author
+
+Santhosh Reddy
+
+GitHub: https://github.com/santhoshreddy0047-lgtm
